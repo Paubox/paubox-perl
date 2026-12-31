@@ -111,7 +111,8 @@ my $forms   = Paubox_Forms_SDK->new();                             # public endp
 my $service = Paubox_Forms_SDK->new('apiKey' => 'YOUR_SCOPED_KEY'); # + authenticated endpoints
 ```
 
-No credentials or configuration file are required for the public endpoints.
+No credentials or configuration file are required for the public endpoints, except
+to submit to a form that requires hCaptcha (see `submitForm`).
 
 When no `apiKey` parameter is given, the constructor attempts to load
 `FORMS_API_KEY` from `config.cfg` in the current working directory:
@@ -182,7 +183,11 @@ Submits a respondent's answers for a form, with optional file attachments.
 
 Maximum total request size: **250 MB**.
 
-**Returns:** Empty string on success (HTTP 201). Dies on error.
+**Returns:** Empty string on success (HTTP 201). Dies with the response body on any
+other status. Versions up to 3.0.0 returned the body of some refusals (those with
+a `message` and no `errors`) instead of dying.
+
+**Forms that require hCaptcha:** only a person on the form page can pass that check. For such a form, `submitForm` sends the response with the client's API key instead (`'apiKey'` or `FORMS_API_KEY`). The key needs the `forms` scope and access to the form, and is sent only when the form asks for it. Without such a key nothing is submitted, and the method dies with a body whose `code` is `captcha_required`.
 
 **Example:**
 

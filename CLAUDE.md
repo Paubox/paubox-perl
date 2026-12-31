@@ -47,7 +47,8 @@ FORMS_API_KEY = YOUR_SCOPED_API_KEY   # optional; only for authenticated Forms m
 ```
 
 `API_KEY` is required by the Email API only. The public Forms
-endpoints (`getForm`, `submitForm`) need no credentials; the authenticated
+endpoints (`getForm`, `submitForm`) need no credentials (`submitForm` retries once
+with the key, if there is one, after a 422 `captcha_required`); the authenticated
 form-management methods need a scoped API key with the `forms` scope, supplied
 either as `FORMS_API_KEY` in `config.cfg` or as
 `Paubox_Forms_SDK->new('apiKey' => ...)`.

@@ -141,6 +141,58 @@ sub submitForm_Failure: Tests(1) {
     }
 }
 
+# Submits against stubbed answers, one [status, body] per request. Returns the
+# error, if any, and the Authorization header of each request.
+sub _submitAgainst {
+    my ($apiKey, @answers) = @_;
+    my (@keys, @bodies);
+    no warnings 'redefine';
+    local *Paubox_Email_SDK::ApiHelper::callToAPIByPost = sub {
+        my ($helper, $baseUrl, $apiUrl, $authHeader, $reqBody) = @_;
+        push @keys, $authHeader;
+        push @bodies, $reqBody;
+        my $answer = shift @answers;
+        $helper -> {'responseCode'} = $answer -> [0];
+        return $answer -> [1];
+    };
+    my $forms = Paubox_Forms_SDK->new( defined($apiKey) ? ( 'apiKey' => $apiKey ) : () );
+    eval { $forms->submitForm('550e8400-e29b-41d4-a716-446655440000', { first_name => 'Jane' }); 1 };
+    my $error = $@;
+    die "the response changed between requests" if grep { $_ ne $bodies[0] } @bodies;
+    return ($error, \@keys);
+}
+
+sub submitForm_CaptchaAndRefusals_Offline: Tests(15) {
+    print "Executing tests for submitForm_CaptchaAndRefusals_Offline:\n";
+
+    my $required = '{"message":"This form needs an hCaptcha check.","code":"captcha_required"}';
+
+    my ($error, $keys) = _submitAgainst('key', [201, ""]);
+    is($error, "", 'an ordinary form takes the response');
+    is_deeply($keys, [""], 'an ordinary form is not sent the key');
+
+    ($error, $keys) = _submitAgainst('key', [422, $required], [201, ""]);
+    is($error, "", 'a form that requires hCaptcha takes the key');
+    is_deeply($keys, ["", "Bearer key"], 'the key is sent once the form asks for it');
+
+    ($error, $keys) = _submitAgainst('key', [422, $required], [422, $required]);
+    like($error, qr/captcha_required/, 'dies when the key cannot access the form');
+    is(scalar(@{$keys}), 2, 'tries the key once');
+
+    ($error, $keys) = _submitAgainst(undef, [422, $required]);
+    like($error, qr/captcha_required/, 'dies without a key');
+    is(scalar(@{$keys}), 1, 'does not try again without a key');
+
+    foreach my $answer ([422, '{"message":"bad field"}'], [404, '{"message":"Form not found"}'], [500, ""]) {
+        ($error, $keys) = _submitAgainst('key', $answer);
+        isnt($error, "", "a $answer->[0] is not reported as success");
+        is_deeply($keys, [""], "a $answer->[0] does not get the key");
+    }
+
+    ($error) = _submitAgainst('key', [422, 'plain text']);
+    like($error, qr/plain text/, 'a non-JSON refusal is passed on');
+}
+
 # ---------------------------------------------------------------------------
 # OFFLINE tests for the authenticated (scoped-API-key) methods.
 # These exercise the constructor and every argument-validation path only.
