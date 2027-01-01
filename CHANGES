@@ -6,6 +6,18 @@ This file is Markdown so that release-please can maintain it. The filename is
 kept for CPAN convention; release-please is configured with
 `changelog-path: CHANGES`.
 
+## [3.1.0](https://github.com/Paubox/paubox-perl/compare/v3.0.0...v3.1.0) (2027-01-01)
+
+
+### Features
+
+* **forms:** submit to forms that require hCaptcha with the API key ([#34](https://github.com/Paubox/paubox-perl/issues/34)) ([d60466b](https://github.com/Paubox/paubox-perl/commit/d60466bcc7ea76122da5dd44368ef6db7950f12d))
+
+
+### Bug Fixes
+
+* **forms:** submitForm dies when the API refuses a submission, instead of returning the error as if it had worked ([d60466b](https://github.com/Paubox/paubox-perl/commit/d60466bcc7ea76122da5dd44368ef6db7950f12d))
+
 ## [3.0.0](https://github.com/Paubox/paubox-perl/compare/v2.3.1...v3.0.0) (2026-10-14)
 
 
