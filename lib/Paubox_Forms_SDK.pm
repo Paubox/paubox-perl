@@ -177,6 +177,13 @@ sub _assertSuccessKey {
     return;
 }
 
+sub _captchaRequired {
+    my ($apiHelper, $apiResponseJSON) = @_;
+    return 0 if ( ( $apiHelper -> responseCode() // "" ) ne "422" );
+    my $body = eval { from_json($apiResponseJSON) };
+    return ref($body) eq 'HASH' && ( $body -> {'code'} // "" ) eq 'captcha_required';
+}
+
 #
 # Public methods
 #
@@ -217,6 +224,11 @@ sub getForm {
 # $formData  - hashref of field key/value pairs matching the form schema
 # $attachments - optional arrayref of hashrefs with 'name' and 'content' (base64)
 #
+# Sends no key at first. A form that requires hCaptcha refuses that and takes
+# a key that can access it instead, so the response is sent again with the key,
+# if there is one. The refused request stored nothing, so this can't create a
+# duplicate. A key sent up front would also let a response into an unpublished form.
+#
 sub submitForm {
     my ($class, $formId, $formData, $attachments) = @_;
     my $apiResponseJSON = "";
@@ -237,6 +249,20 @@ sub submitForm {
         my $reqBody = encode_json(\%payload);
         my $apiHelper = Paubox_Email_SDK::ApiHelper->new();
         $apiResponseJSON = $apiHelper->callToAPIByPost($formsBaseURL, $apiUrl, "", $reqBody);
+
+        if ( _captchaRequired($apiHelper, $apiResponseJSON) && ref($class)
+            && defined($class -> {'apiKey'}) && $class -> {'apiKey'} ne "" ) {
+            $apiResponseJSON = $apiHelper->callToAPIByPost($formsBaseURL, $apiUrl, _getAuthHeader($class), $reqBody);
+        }
+
+        # A refusal's body can be {"message": ...} with no "errors" key, so the
+        # status is what says whether the response was stored.
+        my $responseCode = $apiHelper -> responseCode();
+        if ( !defined($responseCode) || $responseCode !~ /^2\d\d$/ ) {
+            die ( defined($apiResponseJSON) && $apiResponseJSON ne ""
+                ? $apiResponseJSON
+                : "Request failed with HTTP status " . ( defined($responseCode) ? $responseCode : "unknown" ) . "." );
+        }
 
         # 201 Created returns an empty body; treat that as success
         if ( defined($apiResponseJSON) && $apiResponseJSON ne "" ) {
